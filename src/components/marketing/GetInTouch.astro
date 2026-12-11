@@ -27,14 +27,12 @@ const routes = [
     action: 'Read CONTRIBUTING.md',
     href: 'https://github.com/prestonbrown/helixscreen/blob/main/CONTRIBUTING.md',
     external: true,
-    note: 'Translation fixes, bug fixes and new features are all welcome.',
   },
   {
     intent: 'Anything else',
     action: 'hello@helixscreen.org',
     href: 'mailto:hello@helixscreen.org',
     external: false,
-    note: 'Reaches me directly.',
   },
 ];
 
@@ -47,16 +45,12 @@ const Heading = headingLevel;
 ---
 <section id="touch" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-hairline">
   <Heading class="text-3xl leading-tight mb-3">Get in touch</Heading>
-  <p class="ui text-sm text-ink-muted mb-8 max-w-[62ch]">
-    Most of HelixScreen's features started as someone's request. Use whichever of these
-    fits; they all reach me.
-  </p>
-  <div class="border-t border-hairline">
+  <div class="mt-8 border-t border-hairline">
     {routes.map((r) => (
       <div class="grid md:grid-cols-[1fr_auto] gap-2 md:gap-8 items-baseline py-4 border-b border-hairline">
         <div>
           <p class="text-base text-ink">{r.intent}</p>
-          <p class="ui text-xs text-ink-muted mt-1">{r.note}</p>
+          {r.note && <p class="ui text-xs text-ink-muted mt-1">{r.note}</p>}
           {r.fallback && <p class="ui text-xs text-ink-muted mt-1" set:html={r.fallback} />}
         </div>
         {r.external ? (

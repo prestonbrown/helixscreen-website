@@ -26,7 +26,6 @@ const series = Number.isFinite(major) && Number.isFinite(minor) ? `${major}.${mi
 
 const stats = [
   ...(repo?.commitsDisplay ? [{ value: repo.commitsDisplay, label: 'commits since October 2025' }] : []),
-  { value: '~15 MB', label: 'resident on an armv7 printer board' },
   { value: String(printers.count), label: 'printers detected automatically' },
 ];
 
@@ -55,9 +54,9 @@ const install = 'curl -sSL https://releases.helixscreen.org/install.sh | sh';
     <p class="text-lg leading-relaxed text-ink-muted max-w-[56ch] mb-8">
       HelixScreen replaces KlipperScreen or your printer's factory screen, in about 15 MB of
       RAM and with no X11. It has screens for {backends.count} <a href="/guide/filament/#supported-filament-systems" class="text-secondary underline underline-offset-2">filament systems</a>, among them
-      Happy Hare, AFC, ACE, CFS and IFS. <a href="/guide/calibration/#input-shaper" class="text-secondary underline underline-offset-2">Input shaper</a> with live graphs, belt tension
-      and <a href="/guide/calibration/#pressure-advance-tuning-test-tower" class="text-secondary underline underline-offset-2">pressure advance</a> towers run from the touchscreen. Setup finds your printer and picks a layout for
-      your display, and the home screen is a grid of widgets you can rearrange.
+      Happy Hare, AFC, ACE, CFS and IFS. <a href="/guide/calibration/#input-shaper" class="text-secondary underline underline-offset-2">Input shaper</a> with live graphs, belt tuning
+      and <a href="/guide/calibration/#pressure-advance-tuning-test-tower" class="text-secondary underline underline-offset-2">pressure advance</a> test towers all run from the touchscreen. Setup finds your printer and picks a layout for
+      your display. The home screen is a grid of widgets you can rearrange.
     </p>
     <GuideLinks class="-mt-5 mb-8" links={[
       { href: '/guide/getting-started/#first-time-setup', label: 'First-Time Setup' },
@@ -105,7 +104,7 @@ const install = 'curl -sSL https://releases.helixscreen.org/install.sh | sh';
       <button id="hero-copy-btn" type="button" aria-live="polite" class="ui text-xs uppercase tracking-[0.1em] text-ink-muted hover:text-ink shrink-0">Copy</button>
     </div>
     <p class="ui text-sm text-ink-muted mt-4">
-      If you would rather read before running anything, <a href="/installation/" class="text-secondary underline underline-offset-2">the install guide</a> covers every supported board, plus running the screen on a separate device.
+      <a href="/installation/" class="text-secondary underline underline-offset-2">The install guide</a> covers every supported board, and running the screen on a separate device.
     </p>
   </div>
 
