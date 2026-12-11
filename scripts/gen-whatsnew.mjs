@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { currentSource } from './helix-source.mjs';
 
 /**
  * Read release sections out of a Keep-a-Changelog file.
@@ -114,9 +115,10 @@ const isMain = process.argv[1] &&
 
 if (isMain) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const src = join(root, '..', 'helixscreen');
+  let src = 'the current docs version';
   let md, built;
   try {
+    src = currentSource(['CHANGELOG.md', 'VERSION.txt', 'android/whatsnew']).dir;
     md = readFileSync(join(src, 'CHANGELOG.md'), 'utf8');
     const androidText = (v) => {
       try { return readFileSync(join(src, 'android', 'whatsnew', `${v}.txt`), 'utf8'); } catch { return null; }

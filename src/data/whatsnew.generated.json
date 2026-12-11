@@ -1,6 +1,30 @@
 {
-  "version": "1.1.0",
+  "version": "1.1.3",
   "featured": [
+    {
+      "version": "1.1.3",
+      "date": "2026-12-09",
+      "lead": "HelixScreen 1.1.3 fixes \"Tool #n is not assigned\" after remapping tools on klipper-toolchanger printers, and a leftover print link that could stop every later print from starting. The 3D preview returns on Mali boards using the panfrost driver, memory is trimmed on boards that slowly grow, and the lock screen E-Stop now needs a 2 second hold. It also brings fixes for pressure advance, AFC, the K2 and Spoolman.",
+      "body": [],
+      "bullets": [],
+      "closing": []
+    },
+    {
+      "version": "1.1.2",
+      "date": "2026-12-03",
+      "lead": "HelixScreen 1.1.2 fixes Wi-Fi so saved networks join without the password and a mistyped password never replaces a working one. It improves multiACE on the Snapmaker U1, AFC and CFS filament handling, and the print status screen on small displays. The screen lock PIN is stored more securely, downloads are checked and retried, and remote control no longer needs a pairing code unless you turn on Require Pairing Code.",
+      "body": [],
+      "bullets": [],
+      "closing": []
+    },
+    {
+      "version": "1.1.1",
+      "date": "2026-11-26",
+      "lead": "HelixScreen 1.1.1 fixes problems reported after 1.1: more reliable installs and updates on modded firmware, the tool selector on AFC toolchangers, Load and Unload getting stuck on a Creator 5, loaded spool temperatures, the runout dialog after switching printers, and ultrawide layouts. HelixScreen is also now available in Polish.",
+      "body": [],
+      "bullets": [],
+      "closing": []
+    },
     {
       "version": "1.1.0",
       "date": "2026-11-23",
@@ -31,48 +55,24 @@
         "Updates and installs that failed on K1 and systemd printers now work, and say why"
       ],
       "closing": []
-    },
-    {
-      "version": "1.0.5",
-      "date": "2026-10-13",
-      "lead": null,
-      "body": [],
-      "bullets": [
-        "Plugin installs work on Creality K1-series printers",
-        "The QR scanner finds cameras Moonraker lists, and a stock K1's built-in camera",
-        "Creality CFS auto-refill shows and sets the right state",
-        "Update failures say why, before downloading",
-        "Fix for repeated 3D G-code viewer crashes on some GPUs"
-      ],
-      "closing": []
-    },
-    {
-      "version": "1.0.4",
-      "date": "2026-10-08",
-      "lead": null,
-      "body": [],
-      "bullets": [
-        "Happy Hare v4 support",
-        "K2 filament cuts no longer drive the toolhead into the frame",
-        "USB prints copy the file to the printer first",
-        "Spoolman temperature, spool weight and active-spool fixes",
-        "Fixes for crashes at boot with a labeled USB stick and when closing the macro wizard",
-        "Saved brightness and screen rotation apply at startup"
-      ],
-      "closing": []
-    },
-    {
-      "version": "1.0.2",
-      "date": "2026-09-25",
-      "lead": "The second patch release on the 1.0 line.",
-      "body": [
-        "Display sleep is fixed: panels that wedged, glowed or showed a test pattern on AD5X, U1, K1, K2 and Pi DSI now sleep by turning the backlight off, and the screen comes back properly on wake. Several crashes are gone, including the K1 blank-screen crash and crashes after a printer switch. QIDI printers get their .3mf thumbnails back."
-      ],
-      "bullets": [],
-      "closing": []
     }
   ],
   "history": [
+    {
+      "version": "1.1.3",
+      "date": "2026-12-09",
+      "withdrawn": false
+    },
+    {
+      "version": "1.1.2",
+      "date": "2026-12-03",
+      "withdrawn": false
+    },
+    {
+      "version": "1.1.1",
+      "date": "2026-11-26",
+      "withdrawn": false
+    },
     {
       "version": "1.1.0",
       "date": "2026-11-23",
@@ -116,21 +116,6 @@
     {
       "version": "1.1.0-beta.17",
       "date": "2026-11-06",
-      "withdrawn": false
-    },
-    {
-      "version": "1.1.0-beta.16",
-      "date": "2026-11-04",
-      "withdrawn": false
-    },
-    {
-      "version": "1.1.0-beta.15",
-      "date": "2026-11-02",
-      "withdrawn": false
-    },
-    {
-      "version": "1.1.0-beta.14",
-      "date": "2026-10-28",
       "withdrawn": false
     }
   ]

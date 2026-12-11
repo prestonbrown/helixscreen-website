@@ -6,13 +6,13 @@
 #
 # Usage:  ./scripts/sync-docs.sh
 #
-# Each version's helixscreen ref comes from its environment variable
-# (HELIX_DOCS_REF for the current version, HELIX_DOCS_REF_<slug> for the
-# others, as scripts/resolve-doc-refs.mjs prints them) and is read with
-# `git archive` from $HELIX_REPO (default ../helixscreen). Without one, the
-# current version reads the ../helixscreen working tree, and another version
-# reads the newest local tag with its prefix, else its fallback ref; when
-# neither exists locally that version keeps its committed content.
+# Each version's helixscreen ref is chosen by scripts/helix-source.mjs: its
+# environment variable (HELIX_DOCS_REF for the current version,
+# HELIX_DOCS_REF_<slug> for the others, as scripts/resolve-doc-refs.mjs prints
+# them), else the newest local tag with its prefix, else its fallback ref. It is
+# read with `git archive` from $HELIX_REPO (default ../helixscreen).
+# HELIX_DOCS_REF=worktree previews the working tree, uncommitted edits included.
+# A version with no ref keeps its committed content.
 #
 # Idempotent: safe to run repeatedly; cleans each synced version's output first.
 
@@ -27,18 +27,16 @@ IMAGES_ROOT="$PROJECT_ROOT/src/assets/images/docs"
 VERSIONS_DIR="$PROJECT_ROOT/src/content/versions"
 ASTRO_STORE="$PROJECT_ROOT/.astro/data-store.json"
 
-# One row per version, current first: slug|env var|tag prefix|prerelease|fallback ref
-mapfile -t VERSION_ROWS < <(node --input-type=module -e "
-  import { DOC_VERSIONS as v, refEnvVar } from '$PROJECT_ROOT/src/data/doc-versions.mjs';
-  for (const x of [v.current, ...v.others])
-    console.log([x.slug, refEnvVar(x.slug), x.tagPrefix, x.prerelease, x.fallbackRef].join('|'));
+# One slug per version, current first.
+mapfile -t VERSION_SLUGS < <(node --input-type=module -e "
+  import { DOC_VERSIONS as v } from '$PROJECT_ROOT/src/data/doc-versions.mjs';
+  for (const x of [v.current, ...v.others]) console.log(x.slug);
 ")
-if [[ ${#VERSION_ROWS[@]} -eq 0 ]]; then
+if [[ ${#VERSION_SLUGS[@]} -eq 0 ]]; then
   echo "ERROR: could not read src/data/doc-versions.mjs" >&2
   exit 1
 fi
-OTHER_SLUGS=()
-for row in "${VERSION_ROWS[@]:1}"; do OTHER_SLUGS+=("${row%%|*}"); done
+OTHER_SLUGS=("${VERSION_SLUGS[@]:1}")
 
 # Per-version state read by the functions below.
 SOURCE_DOCS=""; SOURCE_DEVEL=""; SOURCE_IMAGES=""; SOURCE_DEVEL_IMAGES=""; SOURCE_GALLERY=""
@@ -558,16 +556,6 @@ resolve_commit() {
     || git -C "$HELIX_REPO" rev-parse -q --verify "origin/$1^{commit}" 2>/dev/null
 }
 
-# Newest local tag with the prefix (prerelease tags carry a "-" suffix), else
-# the fallback ref when it resolves, else nothing.
-local_ref() {
-  local prefix="$1" prerelease="$2" fallback="$3" tag
-  tag=$(git -C "$HELIX_REPO" -c versionsort.suffix=- tag -l "${prefix}*" --sort=-v:refname 2>/dev/null \
-          | { if [[ "$prerelease" == true ]]; then cat; else grep -v -- - || true; fi; } | head -n 1 || true)
-  if [[ -n "$tag" ]]; then echo "$tag"; return; fi
-  if resolve_commit "$fallback" >/dev/null; then echo "$fallback"; fi
-}
-
 TEMP_DIRS=()
 cleanup() {
   local d
@@ -636,25 +624,22 @@ sync_files() {
 rm -f "$ASTRO_STORE"
 
 current=true
-for row in "${VERSION_ROWS[@]}"; do
-  IFS='|' read -r slug env_var tag_prefix prerelease fallback <<< "$row"
-  ref="${!env_var:-}"
+for slug in "${VERSION_SLUGS[@]}"; do
+  ref=$(HELIX_REPO="$HELIX_REPO" node "$SCRIPT_DIR/helix-source.mjs" ref "$slug")
 
-  if [[ -z "$ref" ]] && ! $current; then
-    ref=$(local_ref "$tag_prefix" "$prerelease" "$fallback")
-    if [[ -z "$ref" ]]; then
-      echo "" >&2
-      echo "WARNING: version $slug: no ${tag_prefix}* tag and no '$fallback' in $HELIX_REPO." >&2
-      echo "WARNING: keeping its committed content in src/content/docs/$slug/. Set $env_var to sync it." >&2
-      continue
-    fi
+  if [[ -z "$ref" ]]; then
+    echo "" >&2
+    echo "WARNING: version $slug: no matching tag and no fallback ref in $HELIX_REPO." >&2
+    echo "WARNING: keeping its committed content in src/content/docs/$slug/. Pin its ref in the environment to sync it." >&2
+    current=false
+    continue
   fi
 
-  if [[ -n "$ref" ]]; then
-    archive_ref "$ref"
-  else
+  if [[ "$ref" == worktree ]]; then
     SRC_ROOT="$HELIX_REPO"
     ref="working tree"
+  else
+    archive_ref "$ref"
   fi
   use_source "$SRC_ROOT"
 

@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { currentSource } from './helix-source.mjs';
 
 /**
  * Turn the app's printer detection database into page data.
@@ -45,9 +46,10 @@ const isMain = process.argv[1] &&
 
 if (isMain) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const dbPath = join(root, '..', 'helixscreen', 'assets', 'config', 'printer_database.json');
+  let dbPath = 'assets/config/printer_database.json';
   let built;
   try {
+    dbPath = join(currentSource([dbPath]).dir, dbPath);
     built = buildPrinters(dbPath);
   } catch (err) {
     // Committed output means a checkout without the sibling repo still builds.

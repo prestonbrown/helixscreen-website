@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { currentSource } from './helix-source.mjs';
 
 export function parseBackends(headerText) {
   const block = headerText.match(/kAmsTypeTraits\[\]\s*=\s*\{([\s\S]*?)\n\};/);
@@ -26,9 +27,10 @@ const isMain = process.argv[1] &&
 
 if (isMain) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const headerPath = join(root, '..', 'helixscreen', 'include', 'ams_types.h');
+  let headerPath = 'include/ams_types.h';
   let built;
   try {
+    headerPath = join(currentSource([headerPath]).dir, headerPath);
     built = buildBackends(headerPath);
   } catch (err) {
     // Committed output means a checkout without the sibling repo still builds.

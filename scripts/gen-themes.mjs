@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { currentSource } from './helix-source.mjs';
 
 export const PALETTE_KEYS = [
   'screen_bg', 'overlay_bg', 'card_bg', 'elevated_bg',
@@ -65,9 +66,10 @@ const isMain = process.argv[1] &&
 
 if (isMain) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const themesDir = join(root, '..', 'helixscreen', 'assets', 'config', 'themes', 'defaults');
+  let themesDir = 'assets/config/themes/defaults';
   let built;
   try {
+    themesDir = join(currentSource([themesDir]).dir, themesDir);
     built = buildAll(themesDir);
   } catch (err) {
     // Committed output means a checkout without the sibling repo still builds.

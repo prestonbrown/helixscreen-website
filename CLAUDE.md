@@ -50,12 +50,13 @@ the `gen-*` data files come from the helixscreen tree the build runs in.
 
 For each version it copies helixscreen `docs/user/` into that version's directory, adding frontmatter and rewriting image paths and internal links (a non-current version gets `slug: <version>/...`, since the content layer would turn `1.1` into `11`).
 
-Where each version's source comes from:
+Where each version's source comes from (`scripts/helix-source.mjs`, which also feeds the printer, theme, filament-system and release-note generators from the current version's ref):
 
 | Situation | Current version | Other versions |
 |---|---|---|
-| `HELIX_DOCS_REF` / `HELIX_DOCS_REF_<slug>` set (CI) | `git archive <ref> docs` from `../helixscreen` | same |
-| Unset (local dev) | `../helixscreen` working tree | newest local tag with the version's prefix, else its fallback ref; if neither resolves, the version keeps its committed content and the script warns |
+| `HELIX_DOCS_REF` / `HELIX_DOCS_REF_<slug>` set (CI) | `git archive <ref>` from `../helixscreen` | same |
+| Unset (local dev) | newest local tag with the version's prefix, else its fallback ref, else the working tree | same, except that with neither the version keeps its committed content and the script warns |
+| `HELIX_DOCS_REF=worktree` | `../helixscreen` working tree, uncommitted edits included | |
 
 The generated content is committed. To regenerate it exactly as production:
 ```bash
