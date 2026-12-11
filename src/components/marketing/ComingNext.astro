@@ -1,0 +1,42 @@
+---
+import { Image } from 'astro:assets';
+import GuideLinks from './GuideLinks.astro';
+import themesShot from '../../assets/images/screenshots/coming-1-2-themes.png';
+import printStatusShot from '../../assets/images/screenshots/coming-1-2-print-status.png';
+import editorShot from '../../assets/images/screenshots/coming-1-2-theme-editor.png';
+
+const ALPHA_RELEASE_URL = 'https://github.com/prestonbrown/helixscreen/releases/tag/v1.2.0-alpha.9';
+---
+<section id="coming-1-2" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-hairline">
+  <p class="ui text-xs uppercase tracking-[0.16em] text-warn mb-3">Alpha</p>
+  <h2 class="text-xl mb-4">Coming in 1.2</h2>
+  <p class="text-base leading-relaxed text-ink-muted max-w-[62ch] mb-8">
+    The 1.2 alpha is on the dev update channel. Its home screen puts the print, your files,
+    filament and the active tool beside a large picture of the printer, and any widget can be
+    placed more than once. Print Status draws a live 3D view of the model. Themes can pick a
+    button style and a progress bar style, and Bamboo joins them. Alphas are development
+    builds: a printer you depend on should stay on 1.1.
+  </p>
+  <div class="plinth">
+    <Image src={themesShot} alt="The 1.2 home screen during a print in four themes: Bamboo, Tokyo Night, Catppuccin light and Gruvbox" widths={[480, 768, 1024, 1624]} sizes="(max-width: 1152px) 92vw, 1104px" />
+  </div>
+  <div class="grid md:grid-cols-2 gap-6 mt-6">
+    <figure>
+      <div class="plinth">
+        <Image src={printStatusShot} alt="Print Status in Tokyo Night with a live 3D render of the model beside a picture of the printer" widths={[480, 800]} sizes="(max-width: 768px) 92vw, 46vw" />
+      </div>
+      <figcaption class="ui text-xs text-ink-muted mt-2">Print Status with the live render, Tokyo Night.</figcaption>
+    </figure>
+    <figure>
+      <div class="plinth">
+        <Image src={editorShot} alt="The theme color editor in Material Design light, with a palette grid and the theme's colors listed by role" widths={[480, 800]} sizes="(max-width: 768px) 92vw, 46vw" />
+      </div>
+      <figcaption class="ui text-xs text-ink-muted mt-2">The theme color editor, Material Design light.</figcaption>
+    </figure>
+  </div>
+  <GuideLinks class="mt-5" links={[
+    { href: '/1.2/guide/settings/updates/#update-channel', label: 'Switching to the Dev Channel' },
+    { href: '/1.2/guide/', label: '1.2 Alpha Guide' },
+    { href: ALPHA_RELEASE_URL, label: '1.2.0-alpha.9 on GitHub' },
+  ]} />
+</section>
