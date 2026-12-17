@@ -6,7 +6,7 @@ const rows = [
   { group: 'Project', guide: [{ href: '/guide/release-notes-1-1/', label: '1.1 Release Notes' }] },
   { k: 'Latest release', me: '1.1.0, Nov 2026', ks: '0.4.8, Oct 2026', gs: '0.0.26-beta, Apr 2024', gsTone: 'no' },
   { group: 'Footprint', guide: [{ href: '/installation/#display-backends-drm-vs-framebuffer', label: 'Display Backends' }, { href: '/installation/#low-memory-systems-pi-3-pi-zero-2-w', label: 'Low Memory Systems' }] },
-  { k: 'RAM, armv7',                 me: '~15 MB',                    ks: '~50 MB',       gs: '~15-20 MB' },
+  { k: 'RAM, armv7',                 me: '~15 MB once running, up to ~21 MB at start', ks: 'not measured', ksTone: 'no', gs: 'not measured; the GrumpyScreen fork uses ~7-8 MB', gsTone: 'no' },
   { k: 'Needs a display server (X11 or Wayland)', me: 'no', meTone: 'ok',          ks: 'yes', ksTone: 'no', gs: 'no', gsTone: 'ok' },
   { group: 'Filament', guide: [{ href: '/guide/filament/#supported-filament-systems', label: 'Supported Filament Systems' }, { href: '/guide/filament/#spoolman-integration', label: 'Spoolman Integration' }] },
   { k: 'Multi-material backends',    me: String(backends.count),      ks: 'none', ksTone: 'no', gs: 'none', gsTone: 'no' },
@@ -42,8 +42,9 @@ const tone = (t: string | undefined, fallback: string) =>
 <section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
   <h2 class="text-2xl mb-2">HelixScreen, KlipperScreen and GuppyScreen compared</h2>
   <p class="ui text-sm text-ink-muted mb-6">
-    RAM figures are resident set size, measured on a FlashForge Adventurer 5M Pro, not install size.
-    Competitor cells come from each project's public repository and docs as of November 2026.
+    RAM is resident memory measured idle on an Elegoo Centauri Carbon in December 2026, not install size.
+    About 6 MB of HelixScreen's figure is its own working memory; the rest is program code the system can reclaim.
+    We have not measured KlipperScreen or GuppyScreen. Other competitor cells come from each project's public repository and docs as of November 2026.
   </p>
   <div class="overflow-x-auto">
     <table class="w-full border-collapse font-mono text-sm min-w-[560px]">
