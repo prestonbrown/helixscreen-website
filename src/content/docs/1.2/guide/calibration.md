@@ -462,7 +462,7 @@ For CoreXY printers: compares the tension of the two belt paths by driving each 
 
 ### Requirements
 
-The **Belt compare** tile appears under **Advanced > Calibration** on a CoreXY printer whose Klipper config has an accelerometer. **Compare belts** stays disabled until all of these hold:
+The **Belt balance** tile appears under **Advanced > Calibration** on a CoreXY printer whose Klipper config has an accelerometer. **Compare belts** stays disabled until all of these hold:
 
 - A **CoreXY** printer. The check compares the two diagonals only a CoreXY has, so it is unavailable on other kinematics
 - An **accelerometer** configured in Klipper, and exactly one. When more than one accelerometer reports during the sweep, the check stops with a message rather than guess which one to compare
@@ -472,7 +472,7 @@ The **Belt compare** tile appears under **Advanced > Calibration** on a CoreXY p
 
 ### Running a Check
 
-1. Navigate to **Advanced > Calibration > Belt compare**
+1. Navigate to **Advanced > Calibration > Belt balance**
 2. The panel shows what it found: your kinematics, your accelerometer, and the frequency range the sweep will cover. If a requirement is not met, the reason appears above the **Compare belts** button
 
    ![Belt Balance before a check: the two belt paths, what the check does, the kinematics and accelerometer, and Compare belts](../../../../assets/images/docs/1.2/calibration-belt-compare.png)
