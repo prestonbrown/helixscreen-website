@@ -10,7 +10,7 @@ HelixScreen provides built-in tools for the most common Klipper calibration task
 
 > **Looking for touchscreen calibration?** See the [Touch Calibration Guide](/1.2/guide/touch-calibration/).
 
-Every calibration here that moves the toolhead (Bed Mesh, Screws Tilt, Z Offset, Probe Accuracy, Quad Gantry Level and Z-Tilt, Pressure Advance, Input Shaper, Belt Tension, Tool and Nozzle Offsets, Vertical Artifact Compensation and Check, and Cold Pull) first checks whether your last print may still be on the bed. If it may, HelixScreen asks **Is the bed clear?** before anything moves. Remove the print and tap **Cleared**, which also tells the home screen the bed is clear. When the bed is already known clear, the calibration starts straight away.
+Every calibration here that moves the toolhead (Bed Mesh, Screws Tilt, Z Offset, Probe Accuracy, Quad Gantry Level and Z-Tilt, Pressure Advance, Input Shaper, Belt Balance, Tool and Nozzle Offsets, Vertical Artifact Compensation and Check, and Cold Pull) first checks whether your last print may still be on the bed. If it may, HelixScreen asks **Is the bed clear?** before anything moves. Remove the print and tap **Cleared**, which also tells the home screen the bed is clear. When the bed is already known clear, the calibration starts straight away.
 
 ---
 
@@ -454,9 +454,9 @@ On FlashForge printers whose motors have **Vertical Artifact Compensation**, the
 
 ---
 
-## Belt Tension
+## Belt Balance
 
-> Added in 1.1.
+> Added in 1.1 as Belt Tension.
 
 For CoreXY printers: compares the tension of the two belt paths by driving each one with the motors and measuring how it responds, so both paths get the same excitation every run instead of relying on a hand-plucked belt.
 
@@ -475,7 +475,7 @@ The **Belt compare** tile appears under **Advanced > Calibration** on a CoreXY p
 1. Navigate to **Advanced > Calibration > Belt compare**
 2. The panel shows what it found: your kinematics, your accelerometer, and the frequency range the sweep will cover. If a requirement is not met, the reason appears above the **Compare belts** button
 
-   ![Belt Tension before a check: the two belt paths, what the check does, the kinematics and accelerometer, and Compare belts](../../../../assets/images/docs/1.2/calibration-belt-compare.png)
+   ![Belt Balance before a check: the two belt paths, what the check does, the kinematics and accelerometer, and Compare belts](../../../../assets/images/docs/1.2/calibration-belt-compare.png)
 
 3. Tap **Compare belts**. The printer homes first if it needs to, runs three quick laps to settle the belts, then sweeps each belt path in turn: the toolhead moves back and forth along one diagonal while the accelerometer listens, then the other. Two full sweeps take about 5 minutes at Klipper's default settings - keep clear of the printer while it moves. Each path's curve draws live on the chart while it sweeps, as on the [Input Shaper live chart](#the-live-chart), and Klipper's analysis replaces it when the sweep ends
 4. Both curves appear on one chart, each path in its own color
