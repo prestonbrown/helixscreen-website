@@ -10,13 +10,14 @@ import { docsPrefix } from '../data/doc-versions.mjs';
 // channel served ({ channel, version, manifest }), stable first. Its absence means
 // no release carries the K-Touch build yet.
 const channelsFile = join(process.cwd(), 'public', 'flash', 'esp32', 'ktouch', 'channels.json');
-const channels = existsSync(channelsFile) ? JSON.parse(readFileSync(channelsFile, 'utf8')) : [];
+type Channel = { channel: 'stable' | 'beta'; version: string; manifest: string };
+const channels: Channel[] = existsSync(channelsFile) ? JSON.parse(readFileSync(channelsFile, 'utf8')) : [];
 const firmware = channels[0] ?? null;
 const CHANNEL_NOTE = {
   stable: 'Recommended. The tested release.',
   beta: 'The next release, for testing. Newer features, more rough edges.',
 };
-const channelName = (c) => c.charAt(0).toUpperCase() + c.slice(1);
+const channelName = (c: string) => c.charAt(0).toUpperCase() + c.slice(1);
 
 // The ESP32 install guide exists from 1.1 on, and 1.0 has none, so link the 1.1 docs wherever they are served.
 const GUIDE = `${docsPrefix('1.1')}/guide/install-esp32/`;
@@ -52,68 +53,66 @@ const link = 'text-secondary underline underline-offset-2';
 
     <h2 class="text-xl mb-3">Install</h2>
     {firmware ? (
-      <div class="mb-10">
-        <script is:inline type="module" src="https://cdn.jsdelivr.net/npm/esp-web-tools@10.4.0/dist/web/install-button.js"></script>
-        {channels.length > 1 && (
-          <fieldset class="flash-channels mb-6 max-w-[62ch]">
-            <legend class="ui text-sm text-ink mb-2">Version</legend>
-            {channels.map((c, i) => (
-              <label class="flash-channel">
-                <input
-                  type="radio"
-                  name="flash-channel"
-                  value={c.channel}
-                  data-manifest={c.manifest}
-                  data-version={c.version}
-                  checked={i === 0}
-                />
-                <span>
-                  <span class="ui text-sm text-ink">
-                    {channelName(c.channel)} <span class="tabular">{c.version}</span>
-                  </span>
-                  <span class="ui text-sm text-ink-muted block">{CHANNEL_NOTE[c.channel]}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        )}
+      <div class="mb-10" id="flash-root" data-channels={JSON.stringify(channels)}>
         <p class="ui text-sm text-ink-muted mb-4 max-w-[62ch]">
-          Plug the K-Touch in, switch it on, then press the button and pick its port
-          (usually named USB Serial or CH340).
+          Plug the K-Touch in, switch it on, then press Connect and pick its port (usually named
+          USB Serial or CH340). The page reads what the panel runs and suggests a version.
         </p>
-        <esp-web-install-button id="flash-install" manifest={firmware.manifest}>
-          <button slot="activate" type="button" class="btn btn-strong">
-            Install HelixScreen <span class="tabular" id="flash-version">{firmware.version}</span>
-          </button>
-          <p slot="unsupported" class="ui text-sm text-ink max-w-[62ch]">
-            This browser can't talk to USB serial devices. Open this page in Chrome or Edge on a
-            desktop computer, or follow the <a href={GUIDE} class={link}>command-line install</a>.
-          </p>
-          <p slot="not-allowed" class="ui text-sm text-ink max-w-[62ch]">
-            Flashing needs a secure (https) page. Open
-            <a href="https://helixscreen.org/flash/" class={link}>helixscreen.org/flash</a>.
-          </p>
-        </esp-web-install-button>
-        <p class="ui text-sm text-ink-muted mt-4 max-w-[62ch]">
-          The installer offers to erase the device first. A first install over the stock
-          firmware should erase. To update a panel already running HelixScreen, leave
-          "Erase device" unchecked: that keeps its WiFi network and settings.
-          {channels.length > 1 && ' Moving between stable and beta keeps them too.'}
+        <button id="flash-connect" type="button" class="btn btn-strong mb-6">Connect to the K-Touch</button>
+        <p id="flash-unsupported" class="ui text-sm text-ink mb-6 max-w-[62ch]" hidden>
+          This browser can't talk to USB serial devices. Open this page in Chrome or Edge on a
+          desktop computer, or follow the <a href={GUIDE} class={link}>command-line install</a>.
         </p>
-        <script is:inline>
-          (() => {
-            const install = document.getElementById('flash-install');
-            const version = document.getElementById('flash-version');
-            for (const radio of document.querySelectorAll('input[name="flash-channel"]')) {
-              radio.addEventListener('change', () => {
-                if (!radio.checked) return;
-                install.setAttribute('manifest', radio.dataset.manifest);
-                install.manifest = radio.dataset.manifest;
-                version.textContent = radio.dataset.version;
-              });
-            }
-          })();
-        </script>
+        <p id="flash-insecure" class="ui text-sm text-ink mb-6 max-w-[62ch]" hidden>
+          Flashing needs a secure (https) page. Open
+          <a href="https://helixscreen.org/flash/" class={link}>helixscreen.org/flash</a>.
+        </p>
+        <p id="flash-found" class="flash-found ui text-sm text-ink mb-6 max-w-[62ch]" hidden></p>
+
+        <fieldset class="flash-channels mb-4 max-w-[62ch]">
+          <legend class="ui text-sm text-ink mb-2">Version</legend>
+          {channels.map((c, i) => (
+            <label class="flash-channel">
+              <input
+                type="radio"
+                name="flash-channel"
+                value={c.channel}
+                data-manifest={c.manifest}
+                data-version={c.version}
+                checked={i === 0}
+              />
+              <span>
+                <span class="ui text-sm text-ink">
+                  {channelName(c.channel)} <span class="tabular">{c.version}</span>
+                </span>
+                <span class="ui text-sm text-ink-muted block">{CHANNEL_NOTE[c.channel]}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <label class="flash-erase ui text-sm text-ink mb-6 max-w-[62ch]">
+          <input id="flash-erase" type="checkbox" />
+          <span>
+            Erase the panel first
+            <span class="text-ink-muted block">
+              For a first install over the stock firmware. It clears the panel's WiFi network and
+              settings; leave it off to keep them, between stable and beta too.
+            </span>
+          </span>
+        </label>
+
+        <button id="flash-install" type="button" class="btn btn-strong" disabled>
+          Install HelixScreen <span class="tabular" id="flash-version">{firmware.version}</span>
+        </button>
+        <div id="flash-progress" class="mt-4 max-w-[62ch]" hidden>
+          <progress id="flash-bar" class="flash-bar" max="1" value="0"></progress>
+          <p id="flash-progress-text" class="ui text-sm text-ink-muted mt-1"></p>
+        </div>
+        <p id="flash-result" class="ui text-sm text-ink mt-4 max-w-[62ch]" hidden></p>
+        <details class="mt-4 max-w-[62ch]">
+          <summary class="ui text-sm text-ink-muted">Details</summary>
+          <pre id="flash-log" class="flash-log"></pre>
+        </details>
       </div>
     ) : (
       <p class="ui text-sm text-ink mb-10 max-w-[62ch]">
@@ -142,7 +141,15 @@ const link = 'text-secondary underline underline-offset-2';
   <Colophon />
 </MarketingLayout>
 
+<script>
+  import '../lib/flash-page.mjs';
+</script>
+
 <style>
+  #flash-root button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
   .flash-channels {
     display: grid;
     gap: 0.5rem;
@@ -159,6 +166,31 @@ const link = 'text-secondary underline underline-offset-2';
   }
   .flash-channel:has(input:checked) {
     border-color: var(--color-secondary);
+  }
+  .flash-erase {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+  .flash-erase input {
+    margin-top: 0.3rem;
+    accent-color: var(--color-secondary);
+  }
+  .flash-found {
+    padding: 0.75rem 1rem;
+    border-left: 3px solid var(--color-secondary);
+    background: var(--color-card);
+  }
+  .flash-bar {
+    width: 100%;
+    accent-color: var(--color-secondary);
+  }
+  .flash-log {
+    font-size: var(--text-xs);
+    white-space: pre-wrap;
+    max-height: 16rem;
+    overflow: auto;
+    color: var(--color-ink-muted);
   }
   .flash-channel input {
     margin-top: 0.25rem;

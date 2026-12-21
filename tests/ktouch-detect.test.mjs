@@ -197,3 +197,15 @@ test('an unfinished install is finished on the channel it was going to, keeping 
     status: 'finish-install',
   });
 });
+
+test('the page names what the panel runs and what it selected', async () => {
+  const { describePanel } = await import('../src/lib/flash-messages.mjs');
+  const say = (found) => describePanel(found, rec(found), BOTH);
+  assert.match(say({ kind: 'empty' }), /empty.*Stable v1\.1\.4.*erase on/);
+  assert.match(say({ kind: 'other', project: 'ktouch_ui' }), /ktouch_ui.*back the stock firmware up.*Stable v1\.1\.4/);
+  assert.match(say(helix('v1.1.3')), /runs HelixScreen v1\.1\.3 \(stable\).*Stable v1\.1\.4 is available/);
+  assert.match(say(helix('v1.2.0-beta.1')), /\(beta\).*Beta v1\.2\.0-beta\.2 is available/);
+  assert.match(say(helix('v1.1.4')), /newest stable build/);
+  assert.match(say(helix('v1.1.5')), /newer than any build offered/);
+  assert.match(say({ kind: 'unfinished', version: 'v1.2.0-beta.1' }), /did not finish.*Beta v1\.2\.0-beta\.2/);
+});
