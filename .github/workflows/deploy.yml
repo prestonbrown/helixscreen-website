@@ -92,10 +92,12 @@ jobs:
       - name: Stage the ESP32 K-Touch firmware for /flash/
         # The browser flasher fetches the part images from this site: GitHub
         # release downloads and releases.helixscreen.org send no CORS headers.
-        # The zip comes from the signed stable (else beta) channel manifest and
-        # is checked against it with ../helixscreen/.github/release-minisign.pub;
-        # a refused signature or hash fails the deploy. With no manifest listing
-        # a zip, this stages nothing and the page says so.
+        # Stable is staged, and beta beside it when beta lists a newer zip (or
+        # alone when stable lists none); the page offers a choice between them.
+        # Each zip is checked against its signed channel manifest with
+        # ../helixscreen/.github/release-minisign.pub; a refused signature or
+        # hash in stable fails the deploy, while a beta failure only drops beta.
+        # With no manifest listing a zip, this stages nothing and the page says so.
         run: node scripts/stage-esp32-firmware.mjs
 
       - name: Build site (prebuild runs sync-docs.sh)

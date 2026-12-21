@@ -6,34 +6,39 @@ import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Stages the K-Touch firmware for the /flash/ page: the part images flash_args
-// names, plus an ESP Web Tools manifest. The browser fetches them from this
-// site because neither GitHub release downloads nor releases.helixscreen.org
-// answer cross-origin requests.
+// Stages the K-Touch firmware for the /flash/ page: for each channel served, the
+// part images flash_args names plus an ESP Web Tools manifest, under
+// <out>/<channel>/, and <out>/channels.json listing what was staged. The browser
+// fetches them from this site because neither GitHub release downloads nor
+// releases.helixscreen.org answer cross-origin requests.
 //
-// Usage: node scripts/stage-esp32-firmware.mjs [--zip path/to/helixscreen-esp32-ktouch-<tag>.zip]
+// Usage: node scripts/stage-esp32-firmware.mjs [--zip path/to/helixscreen-esp32-ktouch-<tag>.zip ...]
 //                                               [--pubkey path/to/release-minisign.pub]
-// Without --zip the release comes from the signed channel manifests the app's
-// updater reads: the stable manifest, or the beta one when stable lists no K-Touch
-// zip. Each must carry a valid prehashed minisign signature by the release key with
-// a trusted comment naming its channel. The zip is downloaded from the URL that
-// manifest lists and staged only when its sha256 matches the listing. When neither
-// manifest lists a zip, nothing is staged and the page says no build is published.
-// Any other failure (a refused signature, a wrong hash, an unreachable manifest or
-// download) exits non-zero with the staged firmware untouched, so the deploy fails
-// and the site keeps the firmware it already serves.
+// Without --zip the releases come from the signed channel manifests the app's
+// updater reads. Stable is served when it lists a K-Touch zip; beta is served
+// beside it when it lists one newer than stable's, or alone when stable lists
+// none. Each manifest must carry a valid prehashed minisign signature by the
+// release key with a trusted comment naming its channel, and a zip is staged
+// only when its sha256 matches the listing. When no manifest lists a zip,
+// nothing is staged and the page says no build is published.
+// A failure in stable (a refused signature, a wrong hash, an unreachable manifest
+// or download) exits non-zero with the staged firmware untouched, so the deploy
+// fails and the site keeps the firmware it already serves. A failure in beta does
+// the same only when stable lists no zip; otherwise stable is staged alone and the
+// beta failure is printed, so a beta outage cannot fail a deploy stable decides.
 //
 // The release key is HelixScreen's `.github/release-minisign.pub`, the key the app's
 // updater and the easy installer trust. The deploy job checks the HelixScreen repo
 // out beside this one (`../helixscreen`) and the key is read from there; --pubkey
 // names another copy. Dev-channel builds are not served here, so the dev key is not
-// trusted. A zip given with --zip is a local build and is not checked.
+// trusted. A zip given with --zip is a local build and is not checked; each one is
+// staged as beta when its version has a prerelease part, else as stable.
 
 export const ASSET_RE = /^helixscreen-esp32-ktouch-(.+)\.zip$/;
 // Cloudflare Pages refuses any single file above 25 MiB.
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const MANIFEST_BASE = 'https://releases.helixscreen.org';
-// The channels the flasher serves from, in order of preference.
+// The channels the flasher serves, in the order the page lists them.
 export const CHANNELS = ['stable', 'beta'];
 export const MANIFEST_ASSET_KEY = 'esp32-ktouch';
 
@@ -121,17 +126,54 @@ export function zipEntry(channel, manifest) {
 }
 
 /**
- * The K-Touch zip to serve: the first channel in CHANNELS order whose verified
- * manifest lists one. @p loadVerified(channel) returns that channel's verified
- * manifest and is called only as far as needed, so a later channel is not fetched
- * while an earlier one decides. Returns null when no channel lists a zip.
+ * Orders release tags like `v1.2.0-beta.1`: negative when @p a is older than @p b,
+ * zero when equal, positive when newer. A release sorts after its own prereleases,
+ * and prerelease parts compare numerically where both are numbers (beta.10 > beta.9).
+ */
+export function compareTags(a, b) {
+  const parse = (tag) => {
+    const m = String(tag).match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/);
+    if (!m) throw new Error(`not a release tag: ${JSON.stringify(tag)}`);
+    return { core: m.slice(1, 4).map(Number), pre: m[4] ? m[4].split('.') : [] };
+  };
+  const x = parse(a);
+  const y = parse(b);
+  for (let i = 0; i < 3; i++) if (x.core[i] !== y.core[i]) return x.core[i] - y.core[i];
+  if (!x.pre.length || !y.pre.length) return y.pre.length - x.pre.length;
+  for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) {
+    const p = x.pre[i];
+    const q = y.pre[i];
+    if (p === undefined) return -1;
+    if (q === undefined) return 1;
+    const pn = /^\d+$/.test(p);
+    const qn = /^\d+$/.test(q);
+    if (pn && qn && Number(p) !== Number(q)) return Number(p) - Number(q);
+    if (pn !== qn) return pn ? -1 : 1;
+    if (p !== q) return p < q ? -1 : 1;
+  }
+  return 0;
+}
+
+/**
+ * The K-Touch zips to serve, in CHANNELS order: stable when its verified manifest
+ * lists one, and beta when it lists one newer than stable's (or stable lists none).
+ * @p loadVerified(channel) returns that channel's verified manifest. Stable's
+ * failures throw; beta's throw only when stable lists no zip, and otherwise come
+ * back in `skipped` as { channel, error } with beta left out. Returns
+ * { picks, skipped }; picks is empty when no channel lists a zip.
  */
 export async function pickFromManifests(loadVerified) {
-  for (const channel of CHANNELS) {
-    const entry = zipEntry(channel, await loadVerified(channel));
-    if (entry) return entry;
+  const stable = zipEntry('stable', await loadVerified('stable'));
+  let beta;
+  try {
+    beta = zipEntry('beta', await loadVerified('beta'));
+  } catch (error) {
+    if (!stable) throw error;
+    return { picks: [stable], skipped: [{ channel: 'beta', error }] };
   }
-  return null;
+  const picks = stable ? [stable] : [];
+  if (beta && (!stable || compareTags(beta.tag, stable.tag) > 0)) picks.push(beta);
+  return { picks, skipped: [] };
 }
 
 /** Throws unless @p zipBytes hash to the sha256 the manifest listed. */
@@ -207,13 +249,46 @@ async function loadVerifiedManifest(channel, publicKeyText) {
   return verifyChannelManifest(manifestBytes, minisig, channel, publicKeyText);
 }
 
+/** The channel a local --zip build is staged as: beta for a prerelease version. */
+export function channelForVersion(version) {
+  return /^v?\d+\.\d+\.\d+-/.test(version) ? 'beta' : 'stable';
+}
+
+/**
+ * Stages each { channel, zip } into <stageDir>/<channel>/ and writes
+ * <stageDir>/channels.json, the list the page reads: { channel, version, manifest }
+ * per channel in CHANNELS order, manifest being its URL path under @p urlBase.
+ */
+export function stageChannels(zips, stageDir, work, urlBase) {
+  const seen = new Set();
+  const list = [];
+  for (const channel of CHANNELS) {
+    for (const z of zips.filter((x) => x.channel === channel)) {
+      if (seen.has(channel)) throw new Error(`two zips for the ${channel} channel`);
+      seen.add(channel);
+      const pkgDir = join(work, `pkg-${channel}`);
+      mkdirSync(pkgDir, { recursive: true });
+      const m = stagePackage(unpack(z.zip, pkgDir), join(stageDir, channel));
+      list.push({ channel, version: m.version, manifest: `${urlBase}/${channel}/manifest.json` });
+      const parts = m.builds[0].parts.map((p) => `0x${p.offset.toString(16)} ${p.path}`).join(', ');
+      console.log(`[stage-esp32-firmware] staged ${channel} ${m.version}: ${parts}`);
+    }
+  }
+  writeFileSync(join(stageDir, 'channels.json'), JSON.stringify(list, null, 2) + '\n');
+  return list;
+}
+
 /** Stages the firmware; returns without staging when no signed manifest lists a zip. */
-async function main(root, outDir, work) {
-  const zipArg = process.argv.indexOf('--zip');
-  let zip;
-  if (zipArg !== -1) {
-    zip = process.argv[zipArg + 1];
-    if (!zip || !existsSync(zip)) throw new Error(`--zip needs an existing file, got ${zip}`);
+async function main(root, outDir, urlBase, work) {
+  const zips = [];
+  const zipArgs = process.argv.flatMap((a, i) => (a === '--zip' ? [process.argv[i + 1]] : []));
+  if (zipArgs.length) {
+    for (const zip of zipArgs) {
+      if (!zip || !existsSync(zip)) throw new Error(`--zip needs an existing file, got ${zip}`);
+      const version = basename(zip).match(ASSET_RE)?.[1];
+      if (!version) throw new Error(`--zip ${zip} is not named helixscreen-esp32-ktouch-<version>.zip`);
+      zips.push({ channel: channelForVersion(version), zip });
+    }
     console.warn('[stage-esp32-firmware] --zip is a local build: its signature is not checked.');
   } else {
     const keyArg = process.argv.indexOf('--pubkey');
@@ -221,31 +296,35 @@ async function main(root, outDir, work) {
       keyArg !== -1 ? process.argv[keyArg + 1] : join(root, '..', 'helixscreen', '.github', 'release-minisign.pub');
     if (!keyPath || !existsSync(keyPath)) throw new Error(`no release public key at ${keyPath}`);
     const key = readFileSync(keyPath, 'utf8');
-    const pick = await pickFromManifests((channel) => loadVerifiedManifest(channel, key));
-    if (!pick) {
+    const { picks, skipped } = await pickFromManifests((channel) => loadVerifiedManifest(channel, key));
+    for (const { channel, error } of skipped) {
+      console.warn(`[stage-esp32-firmware] ${channel} not served: ${error.message}`);
+    }
+    if (!picks.length) {
       console.log('[stage-esp32-firmware] no signed manifest lists an ESP32 K-Touch zip; staging nothing.');
       rmSync(outDir, { recursive: true, force: true });
       return;
     }
-    const name = basename(new URL(pick.url).pathname);
-    if (!ASSET_RE.test(name)) throw new Error(`the ${pick.channel} manifest lists ${name}, not a K-Touch zip`);
-    const bytes = await fetchBytes(pick.url);
-    checkZipHash(bytes, pick.sha256);
-    zip = join(work, name);
-    writeFileSync(zip, bytes);
-    console.log(`[stage-esp32-firmware] ${name} (${pick.tag}) matches the signed ${pick.channel} manifest.`);
+    for (const pick of picks) {
+      const name = basename(new URL(pick.url).pathname);
+      if (!ASSET_RE.test(name)) throw new Error(`the ${pick.channel} manifest lists ${name}, not a K-Touch zip`);
+      const bytes = await fetchBytes(pick.url);
+      checkZipHash(bytes, pick.sha256);
+      const zip = join(work, `${pick.channel}-${name}`);
+      writeFileSync(zip, bytes);
+      zips.push({ channel: pick.channel, zip });
+      console.log(`[stage-esp32-firmware] ${name} (${pick.tag}) matches the signed ${pick.channel} manifest.`);
+    }
   }
   // Staged beside the live folder and swapped in whole, so a failure leaves the
   // firmware already staged in place and a previous run's parts never sit beside
   // a newer manifest.
   const next = join(work, 'stage');
   mkdirSync(next, { recursive: true });
-  const m = stagePackage(unpack(zip, join(work, 'pkg')), next);
+  stageChannels(zips, next, work, urlBase);
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(dirname(outDir), { recursive: true });
   cpSync(next, outDir, { recursive: true });
-  const list = m.builds[0].parts.map((p) => `0x${p.offset.toString(16)} ${p.path}`).join(', ');
-  console.log(`[stage-esp32-firmware] staged ${m.version}: ${list}`);
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
@@ -254,7 +333,7 @@ if (isMain) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const work = mkdtempSync(join(tmpdir(), 'helix-esp32-'));
   try {
-    await main(root, join(root, 'public', 'flash', 'esp32', 'ktouch'), work);
+    await main(root, join(root, 'public', 'flash', 'esp32', 'ktouch'), '/flash/esp32/ktouch', work);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

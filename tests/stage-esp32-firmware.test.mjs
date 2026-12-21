@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, randomBytes, sign as cryptoSign } from 'node:crypto';
 import {
   parseFlashArgs,
@@ -11,6 +12,9 @@ import {
   verifyChannelManifest,
   pickFromManifests,
   checkZipHash,
+  compareTags,
+  channelForVersion,
+  stageChannels,
 } from '../scripts/stage-esp32-firmware.mjs';
 
 const FLASH_ARGS = `--flash_mode dout --flash_freq 80m --flash_size 16MB
@@ -183,30 +187,118 @@ const loader = (byChannel, seen = []) => (channel) => {
 const URL_OK = 'https://releases.helixscreen.org/releases/v1.1.1/helixscreen-esp32-ktouch-v1.1.1.zip';
 const withZip = (tag, extra = {}) => ({ tag, assets: { 'esp32-ktouch': { url: URL_OK, sha256: ZIP_SHA, ...extra } } });
 
-test('serves stable when stable lists the zip, and never fetches beta', async () => {
-  const seen = [];
-  const pick = await pickFromManifests(loader({ stable: withZip('v1.1.1') }, seen));
-  assert.deepEqual(pick, { channel: 'stable', tag: 'v1.1.1', url: URL_OK, sha256: ZIP_SHA });
-  assert.deepEqual(seen, ['stable']);
+const entry = (channel, tag) => ({ channel, tag, url: URL_OK, sha256: ZIP_SHA });
+
+test('serves stable alone when beta lists nothing newer', async () => {
+  for (const betaTag of ['v1.1.1', 'v1.1.0', 'v1.1.1-beta.3']) {
+    const { picks } = await pickFromManifests(loader({ stable: withZip('v1.1.1'), beta: withZip(betaTag) }));
+    assert.deepEqual(picks, [entry('stable', 'v1.1.1')], betaTag);
+  }
 });
 
-test('falls back to beta only when stable lists no zip, as for a release whose firmware build failed', async () => {
+test('serves beta beside stable when it lists a newer zip, stable first', async () => {
+  const { picks } = await pickFromManifests(loader({ stable: withZip('v1.1.4'), beta: withZip('v1.2.0-beta.1') }));
+  assert.deepEqual(picks, [entry('stable', 'v1.1.4'), entry('beta', 'v1.2.0-beta.1')]);
+});
+
+test('serves beta alone when stable lists no zip, as for a release whose firmware build failed', async () => {
   const stable = { tag: 'v1.1.2', assets: { pi: { url: 'p', sha256: 'c'.repeat(64) } } };
-  const pick = await pickFromManifests(loader({ stable, beta: withZip('v1.2.0-beta.1') }));
-  assert.equal(pick.tag, 'v1.2.0-beta.1');
+  const { picks } = await pickFromManifests(loader({ stable, beta: withZip('v1.2.0-beta.1') }));
+  assert.deepEqual(picks, [entry('beta', 'v1.2.0-beta.1')]);
 });
 
 test('picks nothing when no manifest lists a zip', async () => {
-  assert.equal(await pickFromManifests(loader({ stable: { tag: 'v1.0.9', assets: {} }, beta: { tag: 'v1.0.9', assets: {} } })), null);
+  const { picks } = await pickFromManifests(loader({ stable: { tag: 'v1.0.9', assets: {} }, beta: { tag: 'v1.0.9', assets: {} } }));
+  assert.deepEqual(picks, []);
 });
 
-test('a listed zip with a malformed sha256 or a url off the release host fails instead of falling through', async () => {
+test('a beta failure drops beta and keeps stable when stable lists a zip', async () => {
+  const unreachable = await pickFromManifests(loader({ stable: withZip('v1.1.4') }));
+  assert.deepEqual(unreachable.picks, [entry('stable', 'v1.1.4')]);
+  assert.equal(unreachable.skipped[0].channel, 'beta');
+  assert.match(unreachable.skipped[0].error.message, /HTTP 404/);
+  const malformed = await pickFromManifests(
+    loader({ stable: withZip('v1.1.4'), beta: withZip('v1.2.0-beta.1', { sha256: 'not-a-hash' }) }),
+  );
+  assert.deepEqual(malformed.picks, [entry('stable', 'v1.1.4')]);
+  assert.match(malformed.skipped[0].error.message, /malformed sha256/);
+});
+
+test('a beta failure fails the stage when stable lists no zip', async () => {
+  await assert.rejects(pickFromManifests(loader({ stable: { tag: 'v1.1.2', assets: {} } })), /beta: HTTP 404/);
+});
+
+test('a stable failure fails the stage even when beta is fine', async () => {
+  await assert.rejects(pickFromManifests(loader({ beta: withZip('v1.2.0-beta.1') })), /stable: HTTP 404/);
+});
+
+test('a listed stable zip with a malformed sha256 or a url off the release host fails instead of falling through', async () => {
   const beta = withZip('v1.2.0-beta.1');
   await assert.rejects(pickFromManifests(loader({ stable: withZip('v1.1.1', { sha256: 'not-a-hash' }), beta })), /malformed sha256/);
   await assert.rejects(
     pickFromManifests(loader({ stable: withZip('v1.1.1', { url: 'https://example.com/helixscreen-esp32-ktouch-v1.1.1.zip' }), beta })),
     /outside https:\/\/releases.helixscreen.org/,
   );
+});
+
+test('release tags order by version, a release after its prereleases', () => {
+  const ordered = ['v1.1.4', 'v1.2.0-alpha.11', 'v1.2.0-beta.1', 'v1.2.0-beta.2', 'v1.2.0-beta.10', 'v1.2.0-rc.1', 'v1.2.0', 'v1.10.0'];
+  for (let i = 0; i < ordered.length - 1; i++) {
+    assert.ok(compareTags(ordered[i], ordered[i + 1]) < 0, `${ordered[i]} < ${ordered[i + 1]}`);
+    assert.ok(compareTags(ordered[i + 1], ordered[i]) > 0, `${ordered[i + 1]} > ${ordered[i]}`);
+  }
+  assert.equal(compareTags('v1.2.0-beta.1', '1.2.0-beta.1'), 0);
+  assert.throws(() => compareTags('latest', 'v1.0.0'), /not a release tag/);
+});
+
+test('a local build is staged as beta when its version is a prerelease', () => {
+  assert.equal(channelForVersion('v1.2.0-beta.1'), 'beta');
+  assert.equal(channelForVersion('v1.1.4'), 'stable');
+});
+
+function packageZip(dir, version) {
+  const name = `helixscreen-esp32-ktouch-${version}`;
+  const pkg = join(dir, name);
+  for (const { path } of parseFlashArgs(FLASH_ARGS)) {
+    mkdirSync(join(pkg, path, '..'), { recursive: true });
+    writeFileSync(join(pkg, path), `${version} ${path}`);
+  }
+  writeFileSync(join(pkg, 'flash_args'), FLASH_ARGS);
+  const zip = join(dir, `${name}.zip`);
+  execFileSync('zip', ['-qr', zip, name], { cwd: dir });
+  return zip;
+}
+
+test('stages each channel in its own folder and lists them stable first', (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), 'stage-test-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const zips = [
+    { channel: 'beta', zip: packageZip(tmp, 'v1.2.0-beta.1') },
+    { channel: 'stable', zip: packageZip(tmp, 'v1.1.4') },
+  ];
+  const out = join(tmp, 'stage');
+  const list = stageChannels(zips, out, join(tmp, 'work'), '/flash/esp32/ktouch');
+  const expected = [
+    { channel: 'stable', version: 'v1.1.4', manifest: '/flash/esp32/ktouch/stable/manifest.json' },
+    { channel: 'beta', version: 'v1.2.0-beta.1', manifest: '/flash/esp32/ktouch/beta/manifest.json' },
+  ];
+  assert.deepEqual(list, expected);
+  assert.deepEqual(JSON.parse(readFileSync(join(out, 'channels.json'), 'utf8')), expected);
+  for (const { channel, version } of expected) {
+    const m = JSON.parse(readFileSync(join(out, channel, 'manifest.json'), 'utf8'));
+    assert.equal(m.version, version);
+    assert.equal(readFileSync(join(out, channel, 'helixscreen_esp32.bin'), 'utf8'), `${version} helixscreen_esp32.bin`);
+  }
+});
+
+test('two zips for one channel fail the stage', (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), 'stage-test-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const zips = [
+    { channel: 'stable', zip: packageZip(tmp, 'v1.1.3') },
+    { channel: 'stable', zip: packageZip(tmp, 'v1.1.4') },
+  ];
+  assert.throws(() => stageChannels(zips, join(tmp, 'stage'), join(tmp, 'work'), '/x'), /two zips for the stable channel/);
 });
 
 test('the zip is staged only when its sha256 is the one the manifest listed', () => {

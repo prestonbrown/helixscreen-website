@@ -6,11 +6,17 @@ import SiteNav from '../components/marketing/SiteNav.astro';
 import Colophon from '../components/marketing/Colophon.astro';
 import { docsPrefix } from '../data/doc-versions.mjs';
 
-// scripts/stage-esp32-firmware.mjs writes this at deploy time when a release
-// carries the K-Touch build. Its absence means none does yet.
-const MANIFEST_URL = '/flash/esp32/ktouch/manifest.json';
-const manifestFile = join(process.cwd(), 'public', MANIFEST_URL);
-const firmware = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : null;
+// scripts/stage-esp32-firmware.mjs writes this at deploy time: one entry per
+// channel served ({ channel, version, manifest }), stable first. Its absence means
+// no release carries the K-Touch build yet.
+const channelsFile = join(process.cwd(), 'public', 'flash', 'esp32', 'ktouch', 'channels.json');
+const channels = existsSync(channelsFile) ? JSON.parse(readFileSync(channelsFile, 'utf8')) : [];
+const firmware = channels[0] ?? null;
+const CHANNEL_NOTE = {
+  stable: 'Recommended. The tested release.',
+  beta: 'The next release, for testing. Newer features, more rough edges.',
+};
+const channelName = (c) => c.charAt(0).toUpperCase() + c.slice(1);
 
 // The ESP32 install guide exists from 1.1 on, and 1.0 has none, so link the 1.1 docs wherever they are served.
 const GUIDE = `${docsPrefix('1.1')}/guide/install-esp32/`;
@@ -48,13 +54,36 @@ const link = 'text-secondary underline underline-offset-2';
     {firmware ? (
       <div class="mb-10">
         <script is:inline type="module" src="https://cdn.jsdelivr.net/npm/esp-web-tools@10.4.0/dist/web/install-button.js"></script>
+        {channels.length > 1 && (
+          <fieldset class="flash-channels mb-6 max-w-[62ch]">
+            <legend class="ui text-sm text-ink mb-2">Version</legend>
+            {channels.map((c, i) => (
+              <label class="flash-channel">
+                <input
+                  type="radio"
+                  name="flash-channel"
+                  value={c.channel}
+                  data-manifest={c.manifest}
+                  data-version={c.version}
+                  checked={i === 0}
+                />
+                <span>
+                  <span class="ui text-sm text-ink">
+                    {channelName(c.channel)} <span class="tabular">{c.version}</span>
+                  </span>
+                  <span class="ui text-sm text-ink-muted block">{CHANNEL_NOTE[c.channel]}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
         <p class="ui text-sm text-ink-muted mb-4 max-w-[62ch]">
           Plug the K-Touch in, switch it on, then press the button and pick its port
           (usually named USB Serial or CH340).
         </p>
-        <esp-web-install-button manifest={MANIFEST_URL}>
+        <esp-web-install-button id="flash-install" manifest={firmware.manifest}>
           <button slot="activate" type="button" class="btn btn-strong">
-            Install HelixScreen <span class="tabular">{firmware.version}</span>
+            Install HelixScreen <span class="tabular" id="flash-version">{firmware.version}</span>
           </button>
           <p slot="unsupported" class="ui text-sm text-ink max-w-[62ch]">
             This browser can't talk to USB serial devices. Open this page in Chrome or Edge on a
@@ -69,7 +98,22 @@ const link = 'text-secondary underline underline-offset-2';
           The installer offers to erase the device first. A first install over the stock
           firmware should erase. To update a panel already running HelixScreen, leave
           "Erase device" unchecked: that keeps its WiFi network and settings.
+          {channels.length > 1 && ' Moving between stable and beta keeps them too.'}
         </p>
+        <script is:inline>
+          (() => {
+            const install = document.getElementById('flash-install');
+            const version = document.getElementById('flash-version');
+            for (const radio of document.querySelectorAll('input[name="flash-channel"]')) {
+              radio.addEventListener('change', () => {
+                if (!radio.checked) return;
+                install.setAttribute('manifest', radio.dataset.manifest);
+                install.manifest = radio.dataset.manifest;
+                version.textContent = radio.dataset.version;
+              });
+            }
+          })();
+        </script>
       </div>
     ) : (
       <p class="ui text-sm text-ink mb-10 max-w-[62ch]">
@@ -97,3 +141,27 @@ const link = 'text-secondary underline underline-offset-2';
   </main>
   <Colophon />
 </MarketingLayout>
+
+<style>
+  .flash-channels {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .flash-channel {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--radius-token);
+    background: var(--color-card);
+    cursor: pointer;
+  }
+  .flash-channel:has(input:checked) {
+    border-color: var(--color-secondary);
+  }
+  .flash-channel input {
+    margin-top: 0.25rem;
+    accent-color: var(--color-secondary);
+  }
+</style>
