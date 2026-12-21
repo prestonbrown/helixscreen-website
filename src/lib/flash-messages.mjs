@@ -11,12 +11,16 @@ export function describePanel(panel, pick, channels) {
   switch (panel.kind) {
     case 'empty':
       return `This panel's flash is empty. ${offer} is selected, with erase on for a clean first install.`;
-    case 'other':
+    case 'other': {
+      const what = /^K-Touch/i.test(panel.project)
+        ? "BigTreeTech's stock firmware"
+        : `other firmware (${panel.project}), most likely the K-Touch's stock firmware`;
       return (
-        `This panel runs other firmware (${panel.project}), most likely the K-Touch's stock firmware. ` +
+        `This panel runs ${what}. ` +
         `Installing replaces it, so back the stock firmware up first if you may want it back (see the install guide). ` +
         `${offer} is selected, with erase on.`
       );
+    }
     case 'unfinished':
       return `A HelixScreen ${panel.version} install on this panel did not finish. Installing ${offer} finishes it and keeps the panel's settings.`;
     case 'helixscreen': {

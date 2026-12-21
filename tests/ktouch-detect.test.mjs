@@ -32,6 +32,16 @@ const LAYOUT_12 = [
   ['cfg', 1, 0x82, 0xfe0000, 0x20000],
 ];
 
+// BigTreeTech's stock v1.1.0 table: otadata at 0xe000 and two OTA slots.
+const LAYOUT_BTT = [
+  ['nvs', 1, 2, 0x9000, 0x5000],
+  ['otadata', 1, 0, 0xe000, 0x2000],
+  ['app0', 0, 0x10, 0x10000, 0x480000],
+  ['app1', 0, 0x11, 0x490000, 0x480000],
+  ['spiffs', 1, 0x82, 0x910000, 0x6e0000],
+  ['coredump', 1, 3, 0xff0000, 0x10000],
+];
+
 function tableBytes(rows) {
   const b = new Uint8Array(0xc00).fill(0xff);
   const v = new DataView(b.buffer);
@@ -141,6 +151,11 @@ test('firmware that is not HelixScreen is reported by its project name', () => {
   assert.deepEqual(classify(stock), { kind: 'other', project: 'ktouch_ui' });
 });
 
+test("BigTreeTech's stock firmware is other firmware, named by its project", () => {
+  const stock = read(LAYOUT_BTT, { app0: appBytes('K-Touch_V1_1_0_Beta1.bin', '50747de-dirty'), app1: erased(0x120) });
+  assert.deepEqual(classify(stock), { kind: 'other', project: 'K-Touch_V1_1_0_Beta1.bin' });
+});
+
 test('a 1.1 panel reports the slot it boots, not the older one beside it', () => {
   const apps = { ota_0: appBytes(HELIX, 'v1.1.3'), ota_1: appBytes(HELIX, 'v1.1.4') };
   assert.deepEqual(classify(read(LAYOUT_11, apps, otadataBytes([[0, 1], [1, 2]]))), {
@@ -216,6 +231,8 @@ test('the page names what the panel runs and what it selected', async () => {
   const say = (found) => describePanel(found, rec(found), BOTH);
   assert.match(say({ kind: 'empty' }), /empty.*Stable v1\.1\.4.*erase on/);
   assert.match(say({ kind: 'other', project: 'ktouch_ui' }), /ktouch_ui.*back the stock firmware up.*Stable v1\.1\.4/);
+  // The project name BigTreeTech's v1.1.0 release carries.
+  assert.match(say({ kind: 'other', project: 'K-Touch_V1_1_0_Beta1.bin' }), /runs BigTreeTech's stock firmware\. Installing/);
   assert.match(say(helix('v1.1.3')), /runs HelixScreen v1\.1\.3 \(stable\).*Stable v1\.1\.4 is available/);
   assert.match(say(helix('v1.2.0-beta.1')), /\(beta\).*Beta v1\.2\.0-beta\.2 is available/);
   assert.match(say(helix('v1.1.4')), /newest stable build/);
