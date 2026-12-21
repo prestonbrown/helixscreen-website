@@ -185,9 +185,22 @@ test('a beta panel follows beta while beta is served, and stable once it is not'
   assert.deepEqual(rec(helix('v1.2.0-beta.2'), STABLE_ONLY), { channel: 'stable', erase: false, status: 'update' });
 });
 
-test('a panel newer than anything served, or on a dev build, is ahead', () => {
+test('a panel on a release newer than anything served is ahead', () => {
   assert.equal(rec(helix('v1.1.5')).status, 'ahead');
-  assert.equal(rec(helix('dev-abc123')).status, 'ahead');
+});
+
+test('a dev build is offered beta when it has the recovery layout, else stable, keeping settings', () => {
+  const dev = (layout) => ({ kind: 'helixscreen', version: '63ba794', layout });
+  assert.deepEqual(rec(dev('recovery')), { channel: 'beta', erase: false, status: 'dev' });
+  assert.deepEqual(rec(dev('ota')), { channel: 'stable', erase: false, status: 'dev' });
+  assert.deepEqual(rec(dev('recovery'), STABLE_ONLY), { channel: 'stable', erase: false, status: 'dev' });
+});
+
+test('a dev build keeps its hash as its version; a recovery release version gains its v', () => {
+  const apps = { factory: appBytes(RECOVERY, '1.2.0-alpha.12'), ota_0: appBytes(HELIX, '63ba794') };
+  assert.equal(classify(read(LAYOUT_12, apps)).version, '63ba794');
+  const unfinished = { factory: appBytes(RECOVERY, '1.2.0-alpha.12'), ota_0: erased(APP_DESC_OFFSET + APP_DESC_SIZE) };
+  assert.equal(classify(read(LAYOUT_12, unfinished)).version, 'v1.2.0-alpha.12');
 });
 
 test('an unfinished install is finished on the channel it was going to, keeping settings', () => {
@@ -207,5 +220,6 @@ test('the page names what the panel runs and what it selected', async () => {
   assert.match(say(helix('v1.2.0-beta.1')), /\(beta\).*Beta v1\.2\.0-beta\.2 is available/);
   assert.match(say(helix('v1.1.4')), /newest stable build/);
   assert.match(say(helix('v1.1.5')), /newer than any build offered/);
+  assert.match(say({ kind: 'helixscreen', version: '63ba794', layout: 'recovery' }), /development build \(63ba794\).*Beta v1\.2\.0-beta\.2 is selected/);
   assert.match(say({ kind: 'unfinished', version: 'v1.2.0-beta.1' }), /did not finish.*Beta v1\.2\.0-beta\.2/);
 });

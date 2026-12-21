@@ -1,8 +1,8 @@
 // What the /flash/ page says about a connected K-Touch, from classify() and
 // recommend() in ktouch-detect.mjs.
+import { channelOf } from './ktouch-detect.mjs';
 
 const channelName = (c) => c.charAt(0).toUpperCase() + c.slice(1);
-const follows = (v) => (/^v?\d+\.\d+\.\d+-/.test(v) ? 'beta' : 'stable');
 
 /** One or two sentences for @p panel with recommendation @p pick among @p channels. */
 export function describePanel(panel, pick, channels) {
@@ -20,7 +20,10 @@ export function describePanel(panel, pick, channels) {
     case 'unfinished':
       return `A HelixScreen ${panel.version} install on this panel did not finish. Installing ${offer} finishes it and keeps the panel's settings.`;
     case 'helixscreen': {
-      const runs = `This panel runs HelixScreen ${panel.version} (${follows(panel.version)}).`;
+      if (pick.status === 'dev') {
+        return `This panel runs a HelixScreen development build (${panel.version}). ${offer} is selected; installing it keeps the panel's WiFi and settings.`;
+      }
+      const runs = `This panel runs HelixScreen ${panel.version} (${channelOf(panel.version)}).`;
       if (pick.status === 'update') return `${runs} ${offer} is available and selected. The panel keeps its WiFi and settings.`;
       if (pick.status === 'current') return `${runs} That is the newest ${pick.channel} build. You can reinstall it or pick another version.`;
       return `${runs} That is newer than any build offered here. Installing one replaces it.`;

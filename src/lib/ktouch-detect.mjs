@@ -121,7 +121,14 @@ export function classify({ table, otadata, apps }) {
 
 /** Versions carry a leading v on the page and in release tags; the recovery app's has none. */
 export function normalizeVersion(v) {
-  return /^\d/.test(v) ? `v${v}` : v;
+  return /^\d+\.\d+\.\d+/.test(v) ? `v${v}` : v;
+}
+
+/** The channel a release version belongs to, or null for a dev build (a git hash). */
+export function channelOf(version) {
+  const m = String(version).match(/^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
+  if (!m) return null;
+  return m[1] ? 'beta' : 'stable';
 }
 
 /** The partitions whose first bytes classify() needs: every app partition. */
@@ -137,24 +144,24 @@ export function appPartitions(table) {
  *   'finish-install' recovery is there but the app is not: same channel, keep settings
  *   'update'         a newer build exists on the channel the panel follows
  *   'current'        the panel already runs the newest build of its channel
- *   'ahead'          the panel runs something newer than any build served, or a
- *                    version that is not a release tag (a dev build)
+ *   'ahead'          the panel runs a release newer than any build served
+ *   'dev'            the panel runs a dev build: beta when it has the recovery
+ *                    layout beta uses and beta is served, else the first channel
  */
 export function recommend(found, channels, compare) {
   const first = channels[0]?.channel ?? 'stable';
   if (found.kind === 'empty' || found.kind === 'other') return { channel: first, erase: true, status: 'first-install' };
-  const follows = /^v?\d+\.\d+\.\d+-/.test(found.version) ? 'beta' : 'stable';
+  const follows = channelOf(found.version);
+  if (!follows) {
+    const beta = found.layout === 'recovery' && channels.find((c) => c.channel === 'beta');
+    return { channel: beta ? 'beta' : first, erase: false, status: 'dev' };
+  }
   // A beta panel follows beta while beta is served; once stable has caught up the
   // page serves no beta and the panel moves to stable.
   const target = channels.find((c) => c.channel === follows) ?? channels[0];
   if (!target) return { channel: first, erase: false, status: 'current' };
   if (found.kind === 'unfinished') return { channel: target.channel, erase: false, status: 'finish-install' };
-  let order;
-  try {
-    order = compare(found.version, target.version);
-  } catch {
-    order = 1;
-  }
+  const order = compare(found.version, target.version);
   const status = order < 0 ? 'update' : order === 0 ? 'current' : 'ahead';
   return { channel: target.channel, erase: false, status };
 }

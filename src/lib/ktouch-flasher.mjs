@@ -20,12 +20,14 @@ const EXPECTED_CHIP = 'ESP32-S3';
 export const serialSupported = () => typeof navigator !== 'undefined' && 'serial' in navigator;
 
 /**
- * Asks the browser for the panel's port, opens it and syncs with the ROM
- * bootloader. @p log receives esptool's progress lines. Returns a session for
- * readPanel / install / close. Throws when the chip is not an ESP32-S3.
+ * Opens the panel's port and syncs with the ROM bootloader: @p port when given
+ * (one the browser already granted), else the one the person picks. @p log
+ * receives esptool's progress lines. Returns a session { loader, transport, port }
+ * for readPanel / install / resetIntoApp / close. Throws when the chip is not an
+ * ESP32-S3.
  */
-export async function connect(log) {
-  const port = await navigator.serial.requestPort();
+export async function connect(log, port = null) {
+  port ??= await navigator.serial.requestPort();
   const transport = new Transport(port, false);
   const terminal = { clean() {}, writeLine: (l) => log(l), write: (l) => log(l) };
   const loader = new ESPLoader({ transport, baudrate: BAUD, terminal });
@@ -40,7 +42,7 @@ export async function connect(log) {
     await transport.disconnect().catch(() => {});
     throw new Error(`this board is an ${chip}, not the K-Touch's ${EXPECTED_CHIP}`);
   }
-  return { loader, transport };
+  return { loader, transport, port };
 }
 
 /** Reads the partition table, otadata and app headers, and classifies the panel. */
@@ -86,7 +88,20 @@ export async function install({ loader }, manifestUrl, erase, progress) {
     reportProgress: (i, written, size) => progress(before(i) + Math.round((written / size) * sizes[i]), total),
     calculateMD5Hash: (image) => SparkMD5.ArrayBuffer.hash(image.buffer.slice(image.byteOffset, image.byteOffset + image.byteLength)),
   });
-  await loader.after('hard_reset');
+  await resetIntoApp({ loader });
+}
+
+/**
+ * Restarts the panel into its firmware: IO0 high (DTR off), then a pulse on EN
+ * through RTS. esptool-js's own hard_reset only drops RTS, which on the K-Touch's
+ * CH340 is already low after connecting, so it leaves the chip in the flasher.
+ */
+export async function resetIntoApp({ loader }) {
+  const t = loader.transport;
+  await t.setDTR(false);
+  await t.setRTS(true);
+  await new Promise((r) => setTimeout(r, 100));
+  await t.setRTS(false);
 }
 
 export async function close({ transport }) {
