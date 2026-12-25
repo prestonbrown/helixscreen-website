@@ -186,7 +186,26 @@ export function buildManifest(version, parts) {
   };
 }
 
-/** Copies the parts out of an unpacked package and writes the manifest. */
+// The package's license texts, published beside the firmware they cover. The site
+// serves them as .txt so a browser shows them instead of downloading.
+export const LICENSE_FILES = {
+  LICENSE: 'LICENSE.txt',
+  'LICENSE-EXCEPTIONS.md': 'LICENSE-EXCEPTIONS.txt',
+  COPYRIGHT: 'COPYRIGHT.txt',
+  'THIRD-PARTY-NOTICES.txt': 'THIRD-PARTY-NOTICES.txt',
+};
+
+/** Copies the package's licenses folder; a package without one stages none. */
+function stageLicenses(pkgDir, outDir) {
+  const src = join(pkgDir, 'licenses');
+  if (!existsSync(src)) return;
+  mkdirSync(join(outDir, 'licenses'), { recursive: true });
+  for (const [from, to] of Object.entries(LICENSE_FILES)) {
+    cpSync(join(src, from), join(outDir, 'licenses', to));
+  }
+}
+
+/** Copies the parts and license texts out of an unpacked package and writes the manifest. */
 export function stagePackage(pkgDir, outDir) {
   const version = basename(pkgDir).match(/^helixscreen-esp32-ktouch-(.+)$/)?.[1];
   if (!version) throw new Error(`not a K-Touch package folder: ${pkgDir}`);
@@ -198,6 +217,7 @@ export function stagePackage(pkgDir, outDir) {
     mkdirSync(dirname(join(outDir, path)), { recursive: true });
     cpSync(src, join(outDir, path));
   }
+  stageLicenses(pkgDir, outDir);
   const manifest = buildManifest(version, parts);
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   return manifest;

@@ -18,6 +18,10 @@ const CHANNEL_NOTE = {
   beta: 'The next release, for testing. Newer features, more rough edges.',
 };
 const channelName = (c: string) => c.charAt(0).toUpperCase() + c.slice(1);
+// License texts staged beside each channel's firmware, for packages that carry them.
+const licensed = channels
+  .map((c) => ({ ...c, dir: c.manifest.replace(/manifest\.json$/, 'licenses') }))
+  .filter((c) => existsSync(join(process.cwd(), 'public', c.dir)));
 
 // The ESP32 install guide exists from 1.1 on, and 1.0 has none, so link the 1.1 docs wherever they are served.
 const GUIDE = `${docsPrefix('1.1')}/guide/install-esp32/`;
@@ -137,6 +141,22 @@ const link = 'text-secondary underline underline-offset-2';
       There is no on-screen setup wizard on the K-Touch. Recovery, backing up the stock firmware
       and what doesn't work yet are in the <a href={GUIDE} class={link}>full install guide</a>.
     </p>
+
+    <h2 class="text-xl mt-10 mb-3">Licenses</h2>
+    <ul class="ui text-sm text-ink-muted max-w-[62ch] list-disc pl-5 space-y-1">
+      {licensed.map((c) => (
+        <li>
+          Firmware <span class="tabular">{c.version}</span>:{' '}
+          <a href={`${c.dir}/LICENSE.txt`} class={link}>GPL 3.0 or later</a>,{' '}
+          <a href={`${c.dir}/LICENSE-EXCEPTIONS.txt`} class={link}>additional permissions</a>,{' '}
+          <a href={`${c.dir}/COPYRIGHT.txt`} class={link}>credits</a> and{' '}
+          <a href={`${c.dir}/THIRD-PARTY-NOTICES.txt`} class={link}>third-party licenses</a>
+        </li>
+      ))}
+      <li>
+        This page: <a href="/flash/licenses.txt" class={link}>libraries it uses</a>
+      </li>
+    </ul>
   </main>
   <Colophon />
 </MarketingLayout>

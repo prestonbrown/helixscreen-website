@@ -9,6 +9,7 @@ import {
   parseFlashArgs,
   buildManifest,
   stagePackage,
+  LICENSE_FILES,
   verifyChannelManifest,
   pickFromManifests,
   checkZipHash,
@@ -79,6 +80,8 @@ test('stages the parts and manifest, and leaves the factory image behind', (t) =
   }
   writeFileSync(join(pkg, 'flash_args'), FLASH_ARGS);
   writeFileSync(join(pkg, 'helixscreen-esp32-ktouch-factory.bin'), 'factory');
+  mkdirSync(join(pkg, 'licenses'));
+  for (const from of Object.keys(LICENSE_FILES)) writeFileSync(join(pkg, 'licenses', from), from);
   const out = join(tmp, 'out');
   mkdirSync(out);
 
@@ -90,6 +93,9 @@ test('stages the parts and manifest, and leaves the factory image behind', (t) =
   }
   assert.equal(existsSync(join(out, 'helixscreen-esp32-ktouch-factory.bin')), false);
   assert.equal(existsSync(join(out, 'flash_args')), false);
+  for (const [from, to] of Object.entries(LICENSE_FILES)) {
+    assert.equal(readFileSync(join(out, 'licenses', to), 'utf8'), from);
+  }
 });
 
 test('a missing part fails the stage instead of publishing a partial build', (t) => {
